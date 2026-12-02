@@ -3,21 +3,69 @@
  */
 
 document.addEventListener('DOMContentLoaded', function () {
+  // Instant render from session cache if available (0ms perceived load)
+  if (window.ccCache) {
+    const cachedSkills = window.ccCache.get('user_skills');
+    const cachedRoadmap = window.ccCache.get('roadmap_current');
+    if (cachedSkills) {
+      updateAssessedSkillsWidgets(cachedSkills);
+    }
+    if (cachedRoadmap && cachedSkills) {
+      updateRoadmapWidgets(cachedRoadmap, Array.isArray(cachedSkills) && cachedSkills.length > 0);
+    }
+  }
+
   loadAnalyticsData();
+
+  const dashUpdateBtn = document.getElementById('dash-save-update-roadmap-btn');
+  if (dashUpdateBtn) {
+    dashUpdateBtn.addEventListener('click', async function () {
+      const companySelect = document.getElementById('dash-company-select');
+      const deadlineInput = document.getElementById('dash-deadline');
+      const companyName = companySelect && companySelect.value ? companySelect.value : null;
+      const targetDeadline = deadlineInput && deadlineInput.value ? deadlineInput.value : null;
+
+      dashUpdateBtn.disabled = true;
+      dashUpdateBtn.innerHTML = '<span class="spinner"></span> Updating...';
+      try {
+        const res = await fetch('/api/roadmaps/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ companyName, targetDeadline })
+        });
+        if (res.ok) {
+          if (window.ccCache) window.ccCache.remove('roadmap_current');
+          window.closeModal('dashboard-update-roadmap-modal');
+          window.showToast('Roadmap updated!', 'success');
+          await loadAnalyticsData();
+        } else {
+          window.showToast('Could not update roadmap.', 'error');
+        }
+      } catch (err) {
+        window.showToast('Error: ' + err.message, 'error');
+      } finally {
+        dashUpdateBtn.disabled = false;
+        dashUpdateBtn.textContent = 'Save & Update Roadmap';
+      }
+    });
+  }
 
   async function loadAnalyticsData() {
     try {
+      const needsActivity = !!(document.getElementById('stat-streak') || document.getElementById('stat-tasks-done') || document.getElementById('activity-heatmap-grid'));
+      const needsAttempts = !!document.getElementById('stat-question-accuracy');
+
       const [activityRes, skillsRes, roadmapRes, attemptsRes] = await Promise.all([
-        fetch('/api/activity/summary'),
+        needsActivity ? fetch('/api/activity/summary') : Promise.resolve(null),
         fetch('/api/user/skills'),
         fetch('/api/roadmaps/current'),
-        fetch('/api/questions/attempts/summary')
+        needsAttempts ? fetch('/api/questions/attempts/summary') : Promise.resolve(null)
       ]);
 
       let activeDates = new Set();
       let assessedSkillCount = 0;
 
-      if (activityRes.ok) {
+      if (activityRes && activityRes.ok) {
         const activityData = await activityRes.json();
         updateSummaryStats(activityData);
         if (Array.isArray(activityData.activeDates)) {
@@ -27,18 +75,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
       if (skillsRes.ok) {
         const userSkills = await skillsRes.json();
+        if (window.ccCache) window.ccCache.set('user_skills', userSkills);
         assessedSkillCount = Array.isArray(userSkills) ? userSkills.length : 0;
         updateAssessedSkillsWidgets(userSkills);
       }
 
       if (roadmapRes.ok) {
         const roadmapData = await roadmapRes.json();
+        if (window.ccCache) window.ccCache.set('roadmap_current', roadmapData);
         updateRoadmapWidgets(roadmapData, assessedSkillCount > 0);
       } else {
         updateRoadmapWidgets(null, assessedSkillCount > 0);
       }
 
-      if (attemptsRes.ok) {
+      if (attemptsRes && attemptsRes.ok) {
         const attemptsData = await attemptsRes.json();
         updateQuestionAccuracyWidgets(attemptsData);
       }
@@ -132,11 +182,14 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function updateRoadmapWidgets(data, hasAssessedSkills) {
+    const loadingCard = document.getElementById('dashboard-loading-card');
     const startCard = document.getElementById('dashboard-start-assessment-card');
     const roadmapSection = document.getElementById('dashboard-roadmap-section');
     const focusContainer = document.getElementById('dashboard-focus-list');
     const roadmapSub = document.getElementById('dashboard-roadmap-subtitle');
     const roadmapBadge = document.getElementById('dashboard-roadmap-progress-badge');
+
+    if (loadingCard) loadingCard.style.display = 'none';
 
     if (!hasAssessedSkills || !data || !data.hasRoadmap) {
       if (startCard) startCard.style.display = 'block';
@@ -149,9 +202,21 @@ document.addEventListener('DOMContentLoaded', function () {
     if (startCard) startCard.style.display = 'none';
     if (roadmapSection) roadmapSection.style.display = 'block';
 
+    const roleBadge = document.getElementById('dashboard-roadmap-role-badge');
+    if (roleBadge) {
+      roleBadge.textContent = data.careerPathName || 'Career Track';
+    }
+    const companyBadge = document.getElementById('dashboard-roadmap-company-badge');
+    if (companyBadge) {
+      const compLabel = data.companyName ? data.companyName : 'General Track';
+      companyBadge.innerHTML = `<i class="fas fa-building me-1"></i> Target Company: ${escapeHtml(compLabel)}`;
+    }
+    const dashCompanySelect = document.getElementById('dash-company-select');
+    if (dashCompanySelect) {
+      dashCompanySelect.value = data.companyName || '';
+    }
     if (roadmapSub) {
-      const companyPart = data.companyName ? ` • ${data.companyName}` : '';
-      roadmapSub.textContent = `${data.careerPathName}${companyPart}`;
+      roadmapSub.textContent = data.title || `${data.careerPathName} Personalized Roadmap`;
     }
     if (roadmapBadge) {
       roadmapBadge.textContent = `${data.progressPercentage || 0}% Complete`;

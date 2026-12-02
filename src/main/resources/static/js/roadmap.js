@@ -3,38 +3,58 @@
  */
 
 document.addEventListener('DOMContentLoaded', function () {
+  // Instant render from session cache if available (0ms perceived load)
+  if (window.ccCache) {
+    const cached = window.ccCache.get('roadmap_current');
+    if (cached) {
+      const hasAssessed = cached.assessedSkillCount == null || cached.assessedSkillCount > 0;
+      if (cached.hasRoadmap && hasAssessed) {
+        renderRoadmap(cached);
+      } else {
+        const loadingState = document.getElementById('roadmap-loading-state');
+        const emptyState = document.getElementById('roadmap-empty-state');
+        if (loadingState) loadingState.style.display = 'none';
+        if (emptyState) emptyState.style.display = 'block';
+      }
+    }
+  }
+
   loadRoadmapData();
 
   async function loadRoadmapData() {
+    const loadingState = document.getElementById('roadmap-loading-state');
+    const emptyState = document.getElementById('roadmap-empty-state');
+    const content = document.getElementById('roadmap-main-content');
+    const headerActions = document.getElementById('roadmap-header-actions');
+
     try {
-      const [skillsRes, roadmapRes] = await Promise.all([
-        fetch('/api/user/skills'),
-        fetch('/api/roadmaps/current')
-      ]);
-
-      const userSkills = skillsRes.ok ? await skillsRes.json() : [];
-      const hasAssessedSkills = Array.isArray(userSkills) && userSkills.length > 0;
+      const roadmapRes = await fetch('/api/roadmaps/current');
       const data = roadmapRes.ok ? await roadmapRes.json() : null;
+      if (data && window.ccCache) window.ccCache.set('roadmap_current', data);
+      const hasAssessedSkills = data && (data.assessedSkillCount == null || data.assessedSkillCount > 0);
 
-      if (hasAssessedSkills && data && data.hasRoadmap) {
+      if (loadingState) loadingState.style.display = 'none';
+
+      if (data && data.hasRoadmap && hasAssessedSkills) {
         renderRoadmap(data);
       } else {
-        const emptyState = document.getElementById('roadmap-empty-state');
-        const content = document.getElementById('roadmap-main-content');
-        const headerActions = document.getElementById('roadmap-header-actions');
         if (emptyState) emptyState.style.display = 'block';
         if (content) content.style.display = 'none';
         if (headerActions) headerActions.style.display = 'none';
       }
     } catch (err) {
       console.warn('Could not load roadmap data from API:', err);
+      if (loadingState) loadingState.style.display = 'none';
+      if (emptyState) emptyState.style.display = 'block';
     }
   }
 
   function renderRoadmap(data) {
+    const loadingState = document.getElementById('roadmap-loading-state');
     const emptyState = document.getElementById('roadmap-empty-state');
     const content = document.getElementById('roadmap-main-content');
     const headerActions = document.getElementById('roadmap-header-actions');
+    if (loadingState) loadingState.style.display = 'none';
     if (emptyState) emptyState.style.display = 'none';
     if (content) content.style.display = 'block';
     if (headerActions) headerActions.style.display = 'flex';
@@ -44,14 +64,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const roleEl = document.getElementById('roadmap-role-badge');
     if (roleEl) {
-      roleEl.textContent = data.companyName
-        ? `${data.careerPathName} • ${data.companyName}`
-        : data.careerPathName;
+      roleEl.textContent = data.careerPathName || 'Career Track';
+    }
+
+    const companyEl = document.getElementById('roadmap-company-badge');
+    if (companyEl) {
+      const compLabel = data.companyName ? data.companyName : 'General Track';
+      companyEl.innerHTML = `<i class="fas fa-building me-1"></i> Target Company: ${escapeHtml(compLabel)}`;
     }
 
     const companySelect = document.getElementById('custom-company-select');
-    if (companySelect && data.companyName) {
-      companySelect.value = data.companyName;
+    if (companySelect) {
+      companySelect.value = data.companyName || '';
     }
 
     const tasksList = document.getElementById('weekly-tasks-list');
@@ -151,7 +175,8 @@ document.addEventListener('DOMContentLoaded', function () {
               body: JSON.stringify({ status: 'COMPLETED' })
             });
             if (res.ok) {
-              window.showToast('Task marked as completed! Activity streak updated.', 'success');
+              if (window.ccCache) window.ccCache.remove('roadmap_current');
+              window.showToast('Task marked as completed!', 'success');
               loadRoadmapData();
             }
           } catch (e) {
@@ -216,6 +241,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         if (genRes.ok) {
+          if (window.ccCache) window.ccCache.remove('roadmap_current');
           window.closeModal('customize-roadmap-modal');
           window.showToast('Personalized roadmap updated!', 'success');
           loadRoadmapData();

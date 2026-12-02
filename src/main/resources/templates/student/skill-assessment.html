@@ -27,10 +27,14 @@
             <div style="min-width: 240px;">
               <label for="assessment-career-select" style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 0.2rem;">Target Career Stream</label>
               <select id="assessment-career-select" class="form-select">
-                <option value="Software Development Engineer (SDE)">Software Development Engineer (SDE)</option>
-                <option value="Data Analyst">Data Analyst</option>
-                <option value="AI/ML Engineer">AI/ML Engineer</option>
-                <option value="Full Stack Developer">Full Stack Developer</option>
+                <option value="Software Development Engineer (SDE)"
+                  th:selected="${studentProfile == null || studentProfile.targetRoleName == null || studentProfile.targetRoleName == 'Software Development Engineer (SDE)'}">Software Development Engineer (SDE)</option>
+                <option value="Data Analyst"
+                  th:selected="${studentProfile != null && studentProfile.targetRoleName == 'Data Analyst'}">Data Analyst</option>
+                <option value="AI/ML Engineer"
+                  th:selected="${studentProfile != null && studentProfile.targetRoleName == 'AI/ML Engineer'}">AI/ML Engineer</option>
+                <option value="Full Stack Developer"
+                  th:selected="${studentProfile != null && studentProfile.targetRoleName == 'Full Stack Developer'}">Full Stack Developer</option>
               </select>
             </div>
             <div style="min-width: 200px;">
@@ -75,27 +79,10 @@
 
           <div id="dynamic-skills-grid" class="grid-2">
             <!-- Dynamically populated by assessment.js from /api/careers/curriculum -->
-            <div class="card card-elevated p-4 skill-rating-card" data-skill-name="DSA">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                <div>
-                  <strong style="color: var(--text-main); font-size: 1.05rem;">Data Structures & Algorithms (DSA)</strong>
-                  <span class="badge badge-purple ms-2">Computer Science</span>
-                </div>
-                <span class="badge badge-yellow">Target: Lvl 5</span>
-              </div>
-              <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
-                Arrays, linked lists, trees, graphs, dynamic programming and complexity analysis.
-              </p>
-              <div class="proficiency-selector mb-2">
-                <div class="level-pill" data-level="0">0</div>
-                <div class="level-pill" data-level="1">1</div>
-                <div class="level-pill" data-level="2">2</div>
-                <div class="level-pill" data-level="3">3</div>
-                <div class="level-pill" data-level="4">4</div>
-                <div class="level-pill" data-level="5">5</div>
-              </div>
-              <span class="skill-level-desc form-helper">Click a rating level from 0 to 5</span>
-            </div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
           </div>
         </div>
 
@@ -104,13 +91,16 @@
           <div class="card p-4 mb-4" style="border: 1px solid var(--primary-border); background: var(--bg-surface); box-shadow: var(--shadow-md);">
             <div class="card-header">
               <div>
-                <span class="badge badge-purple mb-1">Generated Gap Analysis</span>
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
+                  <span class="badge badge-purple">Generated Gap Analysis</span>
+                  <span class="badge badge-blue" id="assessment-results-company-badge"><i class="fas fa-building me-1"></i> Target Company: General Track</span>
+                </div>
                 <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main); margin: 0;">
                   Your Skill Benchmark Results
                 </h2>
               </div>
               <a href="/roadmap" class="btn btn-success">
-                <i class="fas fa-wand-magic-sparkles me-2"></i> Update Active Roadmap
+                <i class="fas fa-route me-2"></i> View &amp; Update Roadmap
               </a>
             </div>
 

@@ -48,21 +48,45 @@ public class SkillAssessmentController {
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        String email = auth.getName();
-        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
-        if (userOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        User user;
+        if (auth.getPrincipal() instanceof com.careercompass.careercompass.security.UserDetailsImpl userDetails) {
+            user = userRepository.getReferenceById(userDetails.getUser().getId());
+        } else {
+            Optional<User> userOpt = userRepository.findByEmailIgnoreCase(auth.getName());
+            if (userOpt.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
+            user = userOpt.get();
         }
-        User user = userOpt.get();
 
         Optional<StudentProfile> studentProfileOpt = studentProfileRepository.findByUserId(user.getId());
         CareerPath targetRole = studentProfileOpt.map(StudentProfile::getTargetRole).orElse(null);
+
+        // Batch-load skills, existing user skills, and career required levels ONCE (eliminates N+1 queries)
+        Map<String, Skill> skillsByNameLower = new HashMap<>();
+        for (Skill s : skillRepository.findAll()) {
+            if (s.getName() != null) {
+                skillsByNameLower.put(s.getName().trim().toLowerCase(), s);
+            }
+        }
+        Map<Long, UserSkill> existingBySkillId = new HashMap<>();
+        for (UserSkill us : userSkillRepository.findByUserId(user.getId())) {
+            existingBySkillId.put(us.getSkill().getId(), us);
+        }
+        Map<Long, Integer> requiredBySkillId = new HashMap<>();
+        if (targetRole != null) {
+            for (CareerSkill cs : careerSkillRepository.findByCareerPathId(targetRole.getId())) {
+                requiredBySkillId.put(cs.getSkill().getId(), cs.getRequiredLevel());
+            }
+        }
 
         Map<String, Object> results = new HashMap<>();
 
         int totalGap = 0;
         int totalSkills = 0;
         List<Map<String, Object>> skillDetails = new ArrayList<>();
+        List<UserSkill> userSkillsToSave = new ArrayList<>();
+        List<SkillProgressHistory> historiesToSave = new ArrayList<>();
 
         for (Map.Entry<String, Integer> entry : proficiencyRatings.entrySet()) {
             String skillName = entry.getKey();
@@ -72,19 +96,15 @@ public class SkillAssessmentController {
             }
             int currentLevel = Math.max(0, Math.min(5, rawLevel));
 
-            Optional<Skill> skillOpt = skillRepository.findByNameIgnoreCase(skillName.trim());
-            if (skillOpt.isPresent()) {
-                Skill skill = skillOpt.get();
+            Skill skill = skillsByNameLower.get(skillName.trim().toLowerCase());
+            if (skill != null) {
+                UserSkill existing = existingBySkillId.get(skill.getId());
+                Integer previousLevel = existing != null ? existing.getProficiency() : null;
 
-                // Upsert only the explicitly assessed skill into user_skills and record history on change
-                Optional<UserSkill> existingOpt = userSkillRepository.findByUserIdAndSkillId(user.getId(), skill.getId());
-                Integer previousLevel = existingOpt.map(UserSkill::getProficiency).orElse(null);
-
-                if (existingOpt.isPresent()) {
-                    UserSkill existing = existingOpt.get();
+                if (existing != null) {
                     if (!Objects.equals(previousLevel, currentLevel)) {
                         existing.setProficiency(currentLevel);
-                        userSkillRepository.save(existing);
+                        userSkillsToSave.add(existing);
 
                         SkillProgressHistory history = new SkillProgressHistory();
                         history.setUser(user);
@@ -92,14 +112,15 @@ public class SkillAssessmentController {
                         history.setPreviousLevel(previousLevel);
                         history.setNewLevel(currentLevel);
                         history.setSource("ASSESSMENT");
-                        skillProgressHistoryRepository.save(history);
+                        historiesToSave.add(history);
                     }
                 } else {
                     UserSkill userSkill = new UserSkill();
                     userSkill.setUser(user);
                     userSkill.setSkill(skill);
                     userSkill.setProficiency(currentLevel);
-                    userSkillRepository.save(userSkill);
+                    userSkillsToSave.add(userSkill);
+                    existingBySkillId.put(skill.getId(), userSkill);
 
                     SkillProgressHistory history = new SkillProgressHistory();
                     history.setUser(user);
@@ -107,19 +128,10 @@ public class SkillAssessmentController {
                     history.setPreviousLevel(null);
                     history.setNewLevel(currentLevel);
                     history.setSource("ASSESSMENT");
-                    skillProgressHistoryRepository.save(history);
+                    historiesToSave.add(history);
                 }
 
-                // Find required level for this student's target career
-                int requiredLevel = 0;
-                if (targetRole != null) {
-                    Optional<CareerSkill> csOpt = careerSkillRepository.findByCareerPathIdAndSkillId(
-                            targetRole.getId(), skill.getId());
-                    if (csOpt.isPresent()) {
-                        requiredLevel = csOpt.get().getRequiredLevel();
-                    }
-                }
-
+                int requiredLevel = requiredBySkillId.getOrDefault(skill.getId(), 0);
                 int skillGap = Math.max(0, requiredLevel - currentLevel);
                 totalGap += skillGap;
                 totalSkills++;
@@ -132,6 +144,13 @@ public class SkillAssessmentController {
                 detail.put("category", skill.getCategory());
                 skillDetails.add(detail);
             }
+        }
+
+        if (!userSkillsToSave.isEmpty()) {
+            userSkillRepository.saveAll(userSkillsToSave);
+        }
+        if (!historiesToSave.isEmpty()) {
+            skillProgressHistoryRepository.saveAll(historiesToSave);
         }
 
         double averageGap = totalSkills > 0 ? (double) totalGap / totalSkills : 0;

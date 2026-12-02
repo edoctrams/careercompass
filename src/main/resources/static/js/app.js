@@ -6,6 +6,50 @@
 (function () {
   'use strict';
 
+  // Fast per-user session cache (stale-while-revalidate) to minimize page-switch delay
+  window.ccCache = {
+    _prefix: function () {
+      const emailEl = document.querySelector('.dropdown-header-email');
+      const userKey = emailEl ? emailEl.textContent.trim().toLowerCase() : 'anon';
+      return 'cc_v1_' + userKey + '_';
+    },
+    get: function (key) {
+      try {
+        const raw = sessionStorage.getItem(this._prefix() + key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    },
+    set: function (key, value) {
+      try {
+        sessionStorage.setItem(this._prefix() + key, JSON.stringify(value));
+      } catch (e) {}
+    },
+    remove: function (key) {
+      try {
+        sessionStorage.removeItem(this._prefix() + key);
+      } catch (e) {}
+    },
+    clearAll: function () {
+      try {
+        const keys = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && k.startsWith('cc_v1_')) keys.push(k);
+        }
+        keys.forEach(k => sessionStorage.removeItem(k));
+      } catch (e) {}
+    }
+  };
+
+  // Clear cache on logout
+  document.addEventListener('submit', function (e) {
+    if (e.target && e.target.action && e.target.action.includes('/logout')) {
+      window.ccCache.clearAll();
+    }
+  });
+
   // Global Toast Notifications
   window.showToast = function (message, type, duration) {
     type = type || 'info';

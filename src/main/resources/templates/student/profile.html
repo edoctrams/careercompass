@@ -317,6 +317,7 @@
             if (!res.ok) {
               throw new Error(data.error || 'Could not update target career.');
             }
+            if (window.ccCache) window.ccCache.clearAll();
 
             const preservedMsg = data.preservedSkillCount > 0
               ? ` Kept ${data.preservedSkillCount} common topic rating(s) saved!`

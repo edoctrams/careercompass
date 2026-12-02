@@ -91,6 +91,9 @@ public class StudentDataController {
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
             return null;
         }
+        if (auth.getPrincipal() instanceof com.careercompass.careercompass.security.UserDetailsImpl userDetails) {
+            return userDetails.getUser();
+        }
         return userRepository.findByEmailIgnoreCase(auth.getName()).orElse(null);
     }
 
@@ -119,8 +122,12 @@ public class StudentDataController {
                 });
 
         if (updates.containsKey("name") && updates.get("name") != null) {
-            user.setName((String) updates.get("name"));
-            userRepository.save(user);
+            String newName = (String) updates.get("name");
+            user.setName(newName);
+            userRepository.findById(user.getId()).ifPresent(managedUser -> {
+                managedUser.setName(newName);
+                userRepository.save(managedUser);
+            });
         }
 
         if (updates.containsKey("branch")) {
@@ -230,6 +237,7 @@ public class StudentDataController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        skillRepository.findAll();
         CareerPath targetRole = studentProfileRepository.findByUserId(user.getId())
                 .map(StudentProfile::getTargetRole)
                 .orElse(null);
@@ -283,6 +291,9 @@ public class StudentDataController {
                 companyOverrides.put(ccs.getSkill().getId(), ccs);
             }
         }
+
+        // Batch-load all skills in one query to avoid N+1 lazy round-trips
+        skillRepository.findAll();
 
         List<CareerSkill> careerSkills = careerSkillRepository.findByCareerPathId(career.getId());
         List<Map<String, Object>> items = careerSkills.stream().map(cs -> {
@@ -435,6 +446,10 @@ public class StudentDataController {
                 userProficiencies.put(us.getSkill().getId(), us.getProficiency());
             }
         }
+
+        // Batch-load skills and career paths to avoid N+1 lazy round-trips
+        skillRepository.findAll();
+        careerPathRepository.findAll();
 
         List<CompanyCareerSkill> companySkills = resolvedCareer != null
                 ? companyCareerSkillRepository.findByCompanyIdAndCareerPathId(company.getId(), resolvedCareer.getId())
@@ -888,7 +903,7 @@ public class StudentDataController {
     }
 
     @GetMapping("/roadmaps/current")
-    @Transactional
+    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> getCurrentRoadmap() {
         User user = getCurrentUser();
         if (user == null) {
@@ -904,6 +919,9 @@ public class StudentDataController {
         if (currentRoadmap == null) {
             return ResponseEntity.ok(Map.of("hasRoadmap", false));
         }
+
+        // Batch-load all skills in a single query to eliminate N+1 lazy round-trips
+        skillRepository.findAll();
 
         List<RoadmapTask> tasks = roadmapTaskRepository.findByRoadmapId(currentRoadmap.getId());
         tasks.sort(Comparator
@@ -983,6 +1001,7 @@ public class StudentDataController {
 
         Map<String, Object> response = new HashMap<>();
         response.put("hasRoadmap", true);
+        response.put("assessedSkillCount", userProficiencies.size());
         response.put("id", currentRoadmap.getId());
         response.put("title", currentRoadmap.getTitle());
         response.put("careerPathName", currentRoadmap.getCareerPath().getName());

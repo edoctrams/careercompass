@@ -26,35 +26,11 @@ document.addEventListener('DOMContentLoaded', function () {
   initializeAssessmentPage();
 
   async function initializeAssessmentPage() {
-    let targetCareer = 'Software Development Engineer (SDE)';
-    try {
-      const profileRes = await fetch('/api/user/profile');
-      if (profileRes.ok) {
-        const profile = await profileRes.json();
-        if (profile && profile.targetRoleName) {
-          targetCareer = profile.targetRoleName;
-        }
-      }
-    } catch (e) {
-      console.warn('Could not load student profile:', e);
-    }
-
-    try {
-      const roadmapRes = await fetch('/api/roadmaps/current');
-      if (roadmapRes.ok) {
-        const roadmap = await roadmapRes.json();
-        if (companySelect && roadmap && roadmap.companyName && [...companySelect.options].some(o => o.value === roadmap.companyName)) {
-          companySelect.value = roadmap.companyName;
-        }
-      }
-    } catch (e) {
-      console.warn('Could not preload target company:', e);
-    }
+    const initialCareer = careerSelect && careerSelect.value
+      ? careerSelect.value
+      : 'Software Development Engineer (SDE)';
 
     if (careerSelect) {
-      if ([...careerSelect.options].some(o => o.value === targetCareer)) {
-        careerSelect.value = targetCareer;
-      }
       careerSelect.addEventListener('change', async function () {
         const selectedRole = this.value;
         try {
@@ -72,70 +48,120 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (companySelect) {
       companySelect.addEventListener('change', async function () {
-        await loadCurriculumForCareer(careerSelect ? careerSelect.value : targetCareer, this.value);
+        await loadCurriculumForCareer(careerSelect ? careerSelect.value : initialCareer, this.value);
       });
     }
 
-    await loadExistingRatings();
-    await loadCurriculumForCareer(careerSelect ? careerSelect.value : targetCareer, companySelect ? companySelect.value : '');
-  }
+    // Instant render from session cache if available (0ms perceived load)
+    if (window.ccCache) {
+      const cachedSkills = window.ccCache.get('user_skills');
+      const cachedRoadmap = window.ccCache.get('roadmap_current');
+      if (cachedSkills) applyExistingRatings(cachedSkills);
+      let cachedCompany = '';
+      if (companySelect && cachedRoadmap && cachedRoadmap.companyName && [...companySelect.options].some(o => o.value === cachedRoadmap.companyName)) {
+        companySelect.value = cachedRoadmap.companyName;
+        cachedCompany = cachedRoadmap.companyName;
+      }
+      const cachedCurr = window.ccCache.get(`curriculum_${initialCareer}_${cachedCompany}`);
+      if (cachedCurr) applyCurriculumData(cachedCurr);
+    }
 
-  async function loadExistingRatings() {
     try {
-      const res = await fetch('/api/user/skills');
-      if (!res.ok) return;
-      const savedSkills = await res.json();
-      savedRatingsByName = {};
-      savedSkills.forEach(s => {
-        if (s.skillName) {
-          savedRatingsByName[s.skillName.toLowerCase()] = Number(s.proficiency);
-          ratings[s.skillName] = Number(s.proficiency);
-        }
-      });
+      // Fetch existing ratings, active roadmap (for target company), and curriculum in parallel
+      const [skillsRes, roadmapRes, curriculumRes] = await Promise.all([
+        fetch('/api/user/skills'),
+        fetch('/api/roadmaps/current'),
+        fetch(`/api/careers/curriculum?${new URLSearchParams({ name: initialCareer }).toString()}`)
+      ]);
 
-      if (savedSkills.length > 0) {
-        const skillDetails = savedSkills.map(s => {
-          const currentLevel = Number(s.proficiency);
-          const requiredLevel = Number(s.requiredLevel);
-          return {
-            skillName: s.skillName,
-            currentLevel,
-            requiredLevel,
-            skillGap: Math.max(0, requiredLevel - currentLevel),
-            category: s.category
-          };
-        });
-        const totalGap = skillDetails.reduce((sum, s) => sum + s.skillGap, 0);
-        renderAssessmentResults({
-          skillDetails,
-          totalSkillsAssessed: skillDetails.length,
-          averageSkillGap: totalGap / skillDetails.length
-        }, false);
+      if (skillsRes.ok) {
+        const savedSkills = await skillsRes.json();
+        if (window.ccCache) window.ccCache.set('user_skills', savedSkills);
+        applyExistingRatings(savedSkills);
+      }
+
+      let activeCompany = '';
+      if (roadmapRes.ok) {
+        const roadmap = await roadmapRes.json();
+        if (window.ccCache) window.ccCache.set('roadmap_current', roadmap);
+        if (companySelect && roadmap && roadmap.companyName && [...companySelect.options].some(o => o.value === roadmap.companyName)) {
+          companySelect.value = roadmap.companyName;
+          activeCompany = roadmap.companyName;
+        }
+      }
+
+      if (activeCompany) {
+        await loadCurriculumForCareer(initialCareer, activeCompany);
+      } else if (curriculumRes.ok) {
+        const data = await curriculumRes.json();
+        if (window.ccCache) window.ccCache.set(`curriculum_${initialCareer}_`, data);
+        applyCurriculumData(data);
       }
     } catch (e) {
-      console.warn('Could not preload saved skill ratings:', e);
+      console.warn('Could not initialize skill assessment:', e);
+      await loadCurriculumForCareer(initialCareer, companySelect ? companySelect.value : '');
     }
+  }
+
+  function applyExistingRatings(savedSkills) {
+    savedRatingsByName = {};
+    (savedSkills || []).forEach(s => {
+      if (s.skillName) {
+        savedRatingsByName[s.skillName.toLowerCase()] = Number(s.proficiency);
+        ratings[s.skillName] = Number(s.proficiency);
+      }
+    });
+
+    if (Array.isArray(savedSkills) && savedSkills.length > 0) {
+      const skillDetails = savedSkills.map(s => {
+        const currentLevel = Number(s.proficiency);
+        const requiredLevel = Number(s.requiredLevel);
+        return {
+          skillName: s.skillName,
+          currentLevel,
+          requiredLevel,
+          skillGap: Math.max(0, requiredLevel - currentLevel),
+          category: s.category
+        };
+      });
+      const totalGap = skillDetails.reduce((sum, s) => sum + s.skillGap, 0);
+      renderAssessmentResults({
+        skillDetails,
+        totalSkillsAssessed: skillDetails.length,
+        averageSkillGap: totalGap / skillDetails.length
+      }, false);
+    }
+  }
+
+  function applyCurriculumData(data) {
+    const allSkills = data.skills || [];
+
+    // Prefer TOPIC nodes first so the form is concise, or show all if few topics exist
+    const topicSkills = allSkills.filter(s => s.nodeType === 'TOPIC');
+    const subtopicSkills = allSkills.filter(s => s.nodeType === 'SUBTOPIC');
+    currentCurriculumSkills = topicSkills.length >= 5
+      ? [...topicSkills, ...subtopicSkills]
+      : allSkills;
+
+    activeCategory = 'ALL';
+    renderCategoryTabs();
+    renderSkillCards();
   }
 
   async function loadCurriculumForCareer(careerName, companyName = '') {
+    const cacheKey = `curriculum_${careerName}_${companyName || ''}`;
+    if (window.ccCache) {
+      const cached = window.ccCache.get(cacheKey);
+      if (cached) applyCurriculumData(cached);
+    }
     try {
       const params = new URLSearchParams({ name: careerName });
       if (companyName) params.set('companyName', companyName);
       const res = await fetch(`/api/careers/curriculum?${params.toString()}`);
       if (!res.ok) return;
       const data = await res.json();
-      const allSkills = data.skills || [];
-
-      // Prefer TOPIC nodes first so the form is concise, or show all if few topics exist
-      const topicSkills = allSkills.filter(s => s.nodeType === 'TOPIC');
-      const subtopicSkills = allSkills.filter(s => s.nodeType === 'SUBTOPIC');
-      currentCurriculumSkills = topicSkills.length >= 5
-        ? [...topicSkills, ...subtopicSkills]
-        : allSkills;
-
-      activeCategory = 'ALL';
-      renderCategoryTabs();
-      renderSkillCards();
+      if (window.ccCache) window.ccCache.set(cacheKey, data);
+      applyCurriculumData(data);
     } catch (e) {
       console.warn('Could not load career curriculum:', e);
     }
@@ -307,6 +333,10 @@ document.addEventListener('DOMContentLoaded', function () {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(roadmapPayload)
           });
+          if (window.ccCache) {
+            window.ccCache.remove('user_skills');
+            window.ccCache.remove('roadmap_current');
+          }
         } catch (ignored) {}
 
         if (window.showToast) {
@@ -331,6 +361,12 @@ document.addEventListener('DOMContentLoaded', function () {
     resultsContainer.style.display = 'block';
     if (shouldScroll) {
       resultsContainer.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    const resultsCompanyBadge = document.getElementById('assessment-results-company-badge');
+    if (resultsCompanyBadge) {
+      const compLabel = companySelect && companySelect.value ? companySelect.value : 'General Track';
+      resultsCompanyBadge.innerHTML = `<i class="fas fa-building me-1"></i> Target Company: ${escapeHtml(compLabel)}`;
     }
 
     const avgGapEl = document.getElementById('avg-gap-metric');

@@ -108,7 +108,7 @@ public class UserService {
         return "careercompass-token-" + user.getId();
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public UserDetailsImpl getCurrentUserDetails() {
         org.springframework.security.core.Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
@@ -116,13 +116,16 @@ public class UserService {
                 || authentication instanceof AnonymousAuthenticationToken) {
             return null;
         }
+        if (authentication.getPrincipal() instanceof UserDetailsImpl cachedUserDetails) {
+            return cachedUserDetails;
+        }
         String email = authentication.getName();
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         return UserDetailsImpl.build(user);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public StudentProfileDTO getStudentProfile() {
         UserDetailsImpl userDetails = getCurrentUserDetails();
         if (userDetails == null) {

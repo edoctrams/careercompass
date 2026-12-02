@@ -35,6 +35,9 @@ public class PersonalizedRoadmapService {
     @Autowired
     private LearningResourceRepository learningResourceRepository;
 
+    @Autowired
+    private SkillRepository skillRepository;
+
     private static class SkillGapNode {
         final CareerSkill careerSkill;
         final Skill skill;
@@ -135,6 +138,9 @@ public class PersonalizedRoadmapService {
                 companyOverrides.put(ccs.getSkill().getId(), ccs);
             }
         }
+
+        // Batch-load all skills in a single query to avoid N+1 lazy round-trips
+        skillRepository.findAll();
 
         List<CareerSkill> careerSkills = careerSkillRepository.findByCareerPathId(career.getId());
         List<SkillGapNode> allNodes = new ArrayList<>();
