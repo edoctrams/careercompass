@@ -157,9 +157,7 @@ public class UserService {
 
     private boolean isProfileComplete(StudentProfile profile) {
         return profile.getBranch() != null
-                && profile.getGraduationYear() != null
                 && profile.getCurrentYear() != null
-                && profile.getDailyAvailableHours() != null
                 && profile.getTargetRole() != null
                 && profile.getTargetRole().getId() != null;
     }

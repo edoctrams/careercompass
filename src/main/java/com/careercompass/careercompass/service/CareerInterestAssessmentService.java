@@ -16,11 +16,11 @@ public class CareerInterestAssessmentService {
             "Data Analyst";
     private static final String AI =
             "AI/ML Engineer";
-    private static final String CYBER =
-            "Cybersecurity Engineer";
+    private static final String FULLSTACK =
+            "Full Stack Developer";
 
     private static final List<String> CAREERS =
-            List.of(SDE, DATA, AI, CYBER);
+            List.of(SDE, DATA, AI, FULLSTACK);
 
     private final List<Question> questions = List.of(
 
@@ -30,17 +30,17 @@ public class CareerInterestAssessmentService {
                 option("A", "Designing and building software applications", SDE, AI),
                 option("B", "Finding patterns and insights in datasets", DATA, AI),
                 option("C", "Building intelligent prediction models", AI, DATA),
-                option("D", "Investigating vulnerabilities and security threats", CYBER, SDE)
+                option("D", "Building end-to-end web applications from UI to backend APIs", FULLSTACK, SDE)
             )
         ),
 
         new Question("Q2",
             "How would you approach an unfamiliar problem?",
             List.of(
-                option("A", "Break it into logical steps and algorithms", SDE, CYBER),
+                option("A", "Break it into logical steps and algorithms", SDE, FULLSTACK),
                 option("B", "Collect evidence and analyze relevant data", DATA, AI),
                 option("C", "Experiment with models and predictions", AI, SDE),
-                option("D", "Investigate possible risks and weaknesses", CYBER, DATA)
+                option("D", "Design how the user interface, APIs and database work together", FULLSTACK, DATA)
             )
         ),
 
@@ -50,17 +50,17 @@ public class CareerInterestAssessmentService {
                 option("A", "A reliable and efficient software product", SDE, AI),
                 option("B", "A report that supports better decisions", DATA, AI),
                 option("C", "An intelligent system that learns from data", AI, DATA),
-                option("D", "A system protected against security attacks", CYBER, SDE)
+                option("D", "A polished, responsive web app that users interact with daily", FULLSTACK, SDE)
             )
         ),
 
         new Question("Q4",
             "Which subject interests you the most?",
             List.of(
-                option("A", "Data Structures and Algorithms", SDE, CYBER),
+                option("A", "Data Structures and Algorithms", SDE, FULLSTACK),
                 option("B", "Statistics and Data Visualization", DATA, AI),
                 option("C", "Machine Learning and Deep Learning", AI, DATA),
-                option("D", "Network Security and Cryptography", CYBER, SDE)
+                option("D", "Web Development, Frontend Frameworks and REST APIs", FULLSTACK, SDE)
             )
         ),
 
@@ -68,19 +68,19 @@ public class CareerInterestAssessmentService {
             "When a system behaves unexpectedly, what interests you?",
             List.of(
                 option("A", "Debugging the software logic", SDE, AI),
-                option("B", "Analyzing logs and identifying patterns", DATA, CYBER),
+                option("B", "Analyzing logs and identifying patterns", DATA, FULLSTACK),
                 option("C", "Investigating model predictions and errors", AI, DATA),
-                option("D", "Checking for suspicious activity or breaches", CYBER, SDE)
+                option("D", "Tracing requests across the frontend, API endpoints and database", FULLSTACK, SDE)
             )
         ),
 
         new Question("Q6",
             "Which project would you choose?",
             List.of(
-                option("A", "Developing a scalable web application", SDE, AI),
+                option("A", "Developing a high-performance distributed software service", SDE, AI),
                 option("B", "Building an interactive analytics dashboard", DATA, AI),
                 option("C", "Creating an image or text recognition model", AI, DATA),
-                option("D", "Developing a network intrusion detection system", CYBER, SDE)
+                option("D", "Building a complete full-stack web application from UI to database", FULLSTACK, SDE)
             )
         ),
 
@@ -90,17 +90,17 @@ public class CareerInterestAssessmentService {
                 option("A", "Optimizing code and system performance", SDE, AI),
                 option("B", "Converting raw data into useful insights", DATA, AI),
                 option("C", "Improving model accuracy and intelligence", AI, DATA),
-                option("D", "Identifying and preventing security threats", CYBER, SDE)
+                option("D", "Turning product ideas into interactive full-stack web experiences", FULLSTACK, SDE)
             )
         ),
 
         new Question("Q8",
             "What kind of professional impact would you prefer?",
             List.of(
-                option("A", "Creating dependable software products", SDE, CYBER),
+                option("A", "Creating dependable software products", SDE, FULLSTACK),
                 option("B", "Helping organizations make informed decisions", DATA, AI),
                 option("C", "Developing intelligent technology solutions", AI, SDE),
-                option("D", "Protecting information and digital infrastructure", CYBER, SDE)
+                option("D", "Launching full-featured web products used across browsers and devices", FULLSTACK, SDE)
             )
         )
     );
@@ -218,8 +218,8 @@ public class CareerInterestAssessmentService {
             case AI ->
                     "Your responses indicate an interest in machine learning, experimentation and intelligent systems.";
 
-            case CYBER ->
-                    "Your responses indicate an interest in security, risk investigation and digital protection.";
+            case FULLSTACK ->
+                    "Your responses indicate an interest in end-to-end web development, interactive interfaces and backend APIs.";
 
             default -> "Interest match based on your assessment responses.";
         };

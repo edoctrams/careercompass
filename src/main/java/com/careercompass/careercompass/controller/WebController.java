@@ -168,9 +168,8 @@ public class WebController {
     }
 
     @GetMapping("/settings")
-    public String settings(Model model) {
-        model.addAttribute("activePage", "settings");
-        return "student/settings";
+    public String settings() {
+        return "redirect:/profile";
     }
 
     @GetMapping("/careers")

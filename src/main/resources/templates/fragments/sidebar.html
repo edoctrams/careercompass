@@ -32,7 +32,7 @@
         <a href="/careers" class="sidebar-link" th:classappend="${activePage == 'careers' ? 'active' : ''}">
           <i class="fas fa-compass"></i>
           <span>Explore Careers</span>
-          <span class="nav-badge nav-badge-purple">8 Tracks</span>
+          <span class="nav-badge nav-badge-purple">4 Tracks</span>
         </a>
         <a href="/skill-assessment" class="sidebar-link" th:classappend="${activePage == 'skill-assessment' ? 'active' : ''}">
           <i class="fas fa-sliders-h"></i>
@@ -42,22 +42,9 @@
           <i class="fas fa-route"></i>
           <span>My Roadmap</span>
         </a>
-        <a href="/daily-tasks" class="sidebar-link" th:classappend="${activePage == 'daily-tasks' ? 'active' : ''}">
-          <i class="fas fa-tasks"></i>
-          <span>Daily Tasks</span>
-        </a>
-        <a href="/job-description" class="sidebar-link" th:classappend="${activePage == 'job-description' ? 'active' : ''}">
-          <i class="fas fa-file-invoice"></i>
-          <span>JD Analysis</span>
-          <span class="nav-badge nav-badge-blue">AI-Match</span>
-        </a>
         <a href="/resources" class="sidebar-link" th:classappend="${activePage == 'resources' ? 'active' : ''}">
           <i class="fas fa-book-open"></i>
           <span>Learning Resources</span>
-        </a>
-        <a href="/projects" class="sidebar-link" th:classappend="${activePage == 'projects' ? 'active' : ''}">
-          <i class="fas fa-laptop-code"></i>
-          <span>Projects</span>
         </a>
 
         <!-- Placement Preparation Section -->
@@ -76,22 +63,11 @@
           <span>Interview Experiences</span>
         </a>
 
-        <!-- Tracking Section -->
-        <div class="nav-section-title">TRACKING</div>
-        <a href="/progress" class="sidebar-link" th:classappend="${activePage == 'progress' ? 'active' : ''}">
-          <i class="fas fa-chart-line"></i>
-          <span>My Progress</span>
-        </a>
-
         <!-- Account Section -->
         <div class="nav-section-title">ACCOUNT</div>
         <a href="/profile" class="sidebar-link" th:classappend="${activePage == 'profile' ? 'active' : ''}">
-          <i class="fas fa-user-circle"></i>
-          <span>Profile</span>
-        </a>
-        <a href="/settings" class="sidebar-link" th:classappend="${activePage == 'settings' ? 'active' : ''}">
-          <i class="fas fa-cog"></i>
-          <span>Settings</span>
+          <i class="fas fa-user-cog"></i>
+          <span>Profile &amp; Settings</span>
         </a>
         <form action="/logout" method="POST" style="margin: 0.25rem 0 0;">
           <button type="submit" class="sidebar-link w-100 text-start" style="background: none; border: none; cursor: pointer;">

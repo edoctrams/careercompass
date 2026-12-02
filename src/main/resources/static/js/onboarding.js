@@ -12,14 +12,12 @@ document.addEventListener('DOMContentLoaded', function () {
     'Software Development Engineer (SDE)',
     'Data Analyst',
     'AI/ML Engineer',
-    'Cybersecurity Engineer'
+    'Full Stack Developer'
   ];
 
   const onboardingData = {
-    branch: '',
-    graduationYear: 2026,
+    branch: 'Computer Science',
     currentYear: 3,
-    dailyAvailableHours: 3,
     targetRoleName: '',
     careerGoal: ''
   };
@@ -416,11 +414,6 @@ document.addEventListener('DOMContentLoaded', function () {
       onboardingData.branch =
         document.getElementById('onboarding-branch').value;
 
-      onboardingData.graduationYear = parseInt(
-        document.getElementById('onboarding-grad-year').value,
-        10
-      );
-
       onboardingData.currentYear = parseInt(
         document.getElementById('onboarding-curr-year').value,
         10
@@ -446,25 +439,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     } else if (step === 3) {
 
-      onboardingData.dailyAvailableHours = parseInt(
-        document.getElementById('onboarding-hours').value,
-        10
-      );
-
       onboardingData.careerGoal =
         document.getElementById('onboarding-goal').value.trim();
-
-      if (
-        !Number.isInteger(onboardingData.dailyAvailableHours)
-        || onboardingData.dailyAvailableHours < 1
-        || onboardingData.dailyAvailableHours > 14
-      ) {
-        notify(
-          'Daily preparation hours must be between 1 and 14.',
-          'warning'
-        );
-        return false;
-      }
     }
 
     return true;
@@ -593,35 +569,10 @@ document.addEventListener('DOMContentLoaded', function () {
           );
         }
 
-        // Generate the roadmap for the selected career.
-        const roadmapResponse = await fetch('/api/roadmaps/generate', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            careerPathName: onboardingData.targetRoleName
-          })
-        });
-
-        if (!roadmapResponse.ok) {
-          console.warn(
-            'Profile and assessment saved, but roadmap generation failed.'
-          );
-
-          notify(
-            'Assessment saved. Roadmap generation needs attention.',
-            'warning'
-          );
-
-        } else {
-
-          notify(
-            'Profile, assessment and roadmap saved successfully!',
-            'success'
-          );
-        }
+        notify(
+          'Profile and career interest saved! Complete your skill assessment next.',
+          'success'
+        );
 
         submitBtn.textContent = 'Opening Dashboard...';
 

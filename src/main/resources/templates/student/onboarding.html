@@ -51,36 +51,18 @@
         <div class="form-group">
           <label class="form-label" for="onboarding-branch">Engineering Specialization / Branch</label>
           <select id="onboarding-branch" class="form-select">
-            <option value="Computer Science">Computer Science & Engineering (CSE)</option>
-            <option value="Computer Engineering">Computer Engineering (COE)</option>
-            <option value="Information Technology">Information Technology (IT)</option>
-            <option value="Electronics and Communication">Electronics & Communication (ECE)</option>
-            <option value="Electrical Engineering">Electrical Engineering (EE)</option>
-            <option value="Mechanical Engineering">Mechanical Engineering</option>
-            <option value="Other">Other Engineering Specialization</option>
+            <option value="Computer Science" selected>Computer Science & Engineering (CSE)</option>
           </select>
         </div>
 
-        <div class="grid-2">
-          <div class="form-group">
-            <label class="form-label" for="onboarding-curr-year">Current College Year</label>
-            <select id="onboarding-curr-year" class="form-select">
-              <option value="1">1st Year (Freshman)</option>
-              <option value="2">2nd Year (Sophomore)</option>
-              <option value="3" selected>3rd Year (Pre-Final)</option>
-              <option value="4">4th Year (Final Year)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="onboarding-grad-year">Graduation Year</label>
-            <select id="onboarding-grad-year" class="form-select">
-              <option value="2025">2025</option>
-              <option value="2026" selected>2026</option>
-              <option value="2027">2027</option>
-              <option value="2028">2028</option>
-            </select>
-          </div>
+        <div class="form-group">
+          <label class="form-label" for="onboarding-curr-year">Current College Year</label>
+          <select id="onboarding-curr-year" class="form-select">
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3" selected>3rd Year</option>
+            <option value="4">4th Year</option>
+          </select>
         </div>
       </div>
 
@@ -149,19 +131,10 @@
 </div>
 
 
-      <!-- STEP 3: Study Hours & Timeline -->
+      <!-- STEP 3: Target Goal -->
       <div class="onboarding-step-pane" id="step-pane-3" style="display: none;">
-        <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem;">Commitment & Target Goal</h2>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.75rem;">Set your study bandwidth and key placement aspiration.</p>
-
-        <div class="form-group">
-          <label class="form-label" for="onboarding-hours">Daily Available Preparation Hours</label>
-          <div class="input-with-icon">
-            <i class="far fa-clock input-icon"></i>
-            <input type="number" id="onboarding-hours" class="form-control" min="1" max="14" value="3">
-          </div>
-          <span class="form-helper">Recommended: 3 to 4 hours daily during campus placement semester.</span>
-        </div>
+        <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem;">Target Goal</h2>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.75rem;">Share your key career or placement aspiration.</p>
 
         <div class="form-group">
           <label class="form-label" for="onboarding-goal">Specific Career / Company Dream Goal</label>

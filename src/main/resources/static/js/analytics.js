@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', function () {
       ]);
 
       let activeDates = new Set();
+      let assessedSkillCount = 0;
 
       if (activityRes.ok) {
         const activityData = await activityRes.json();
@@ -26,12 +27,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
       if (skillsRes.ok) {
         const userSkills = await skillsRes.json();
+        assessedSkillCount = Array.isArray(userSkills) ? userSkills.length : 0;
         updateAssessedSkillsWidgets(userSkills);
       }
 
       if (roadmapRes.ok) {
         const roadmapData = await roadmapRes.json();
-        updateRoadmapWidgets(roadmapData);
+        updateRoadmapWidgets(roadmapData, assessedSkillCount > 0);
+      } else {
+        updateRoadmapWidgets(null, assessedSkillCount > 0);
       }
 
       if (attemptsRes.ok) {
@@ -127,27 +131,27 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  function updateRoadmapWidgets(data) {
+  function updateRoadmapWidgets(data, hasAssessedSkills) {
+    const startCard = document.getElementById('dashboard-start-assessment-card');
+    const roadmapSection = document.getElementById('dashboard-roadmap-section');
     const focusContainer = document.getElementById('dashboard-focus-list');
     const roadmapSub = document.getElementById('dashboard-roadmap-subtitle');
     const roadmapBadge = document.getElementById('dashboard-roadmap-progress-badge');
 
-    if (!data || !data.hasRoadmap) {
-      if (roadmapSub) roadmapSub.textContent = 'No active roadmap yet';
-      if (roadmapBadge) roadmapBadge.textContent = '0% Complete';
-      if (focusContainer) {
-        focusContainer.innerHTML = `
-          <div class="card card-elevated p-3">
-            <p class="text-secondary mb-2" style="font-size: 0.9rem;">No active roadmap generated yet.</p>
-            <a href="/roadmap" class="btn btn-sm btn-primary">Generate Roadmap</a>
-          </div>`;
-      }
+    if (!hasAssessedSkills || !data || !data.hasRoadmap) {
+      if (startCard) startCard.style.display = 'block';
+      if (roadmapSection) roadmapSection.style.display = 'none';
+      if (roadmapSub) roadmapSub.textContent = 'Complete skill assessment to build your roadmap';
+      if (roadmapBadge) roadmapBadge.textContent = 'Not Started';
       return;
     }
 
+    if (startCard) startCard.style.display = 'none';
+    if (roadmapSection) roadmapSection.style.display = 'block';
+
     if (roadmapSub) {
       const companyPart = data.companyName ? ` • ${data.companyName}` : '';
-      roadmapSub.textContent = `${data.careerPathName}${companyPart} (${data.completedTasks || 0}/${data.totalTasks || 0} tasks)`;
+      roadmapSub.textContent = `${data.careerPathName}${companyPart}`;
     }
     if (roadmapBadge) {
       roadmapBadge.textContent = `${data.progressPercentage || 0}% Complete`;
@@ -158,8 +162,8 @@ document.addEventListener('DOMContentLoaded', function () {
       if (pending.length === 0) {
         focusContainer.innerHTML = `
           <div class="card card-elevated p-3" style="border-left: 4px solid var(--success);">
-            <strong style="color: var(--text-main);">All roadmap tasks completed!</strong>
-            <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0.25rem 0 0;">Practice questions or update your target company in Roadmap.</p>
+            <strong style="color: var(--text-main);">All roadmap focus items completed!</strong>
+            <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0.25rem 0 0;">Practice questions or update your skills and target company in Skill Assessment.</p>
           </div>`;
         return;
       }
@@ -174,37 +178,16 @@ document.addEventListener('DOMContentLoaded', function () {
             <div style="flex: 1;">
               <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
                 <span class="badge badge-purple">Week ${task.weekNumber || 1}</span>
-                <span class="badge badge-gray"><i class="far fa-clock"></i> ${task.estimatedHours || 2}h</span>
+                ${task.priorityLabel ? `<span class="badge badge-yellow">${escapeHtml(task.priorityLabel)}</span>` : ''}
               </div>
               <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.25rem;">${escapeHtml(task.title)}</h4>
               <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0;">${escapeHtml(task.description || '')}</p>
             </div>
             <div style="display: flex; gap: 0.5rem;">
               <a href="/roadmap" class="btn btn-sm btn-primary">Open</a>
-              <button type="button" class="btn btn-sm btn-outline dash-complete-task" data-task-id="${task.id}" title="Mark Completed">
-                <i class="fas fa-check"></i>
-              </button>
             </div>
           </div>`;
         focusContainer.appendChild(card);
-      });
-
-      focusContainer.querySelectorAll('.dash-complete-task').forEach(btn => {
-        btn.addEventListener('click', async function () {
-          const taskId = this.getAttribute('data-task-id');
-          this.disabled = true;
-          const res = await fetch(`/api/roadmaps/tasks/${taskId}/status`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'COMPLETED' })
-          });
-          if (res.ok) {
-            window.showToast('Task marked as completed! Progress updated.', 'success');
-            loadAnalyticsData();
-          } else {
-            this.disabled = false;
-          }
-        });
       });
     }
   }

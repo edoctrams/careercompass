@@ -4,6 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', function () {
   let allQuestions = [];
+  let initialTopicApplied = false;
 
   const container = document.getElementById('question-bank-container');
   const companyFilter = document.getElementById('filter-company');
@@ -53,29 +54,78 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  function populateTopicDropdown(questions) {
+  /**
+   * Populate Topics & Subtopics strictly for the currently selected Career Stream.
+   */
+  async function loadTopicsForSelectedCareer(preserveRequestedTopic = false) {
     if (!topicFilter || topicFilter.tagName !== 'SELECT') return;
-    const currentVal = topicFilter.value || requestedTopic || '';
-    const topics = new Set();
-    questions.forEach(q => {
-      if (q.skillName) topics.add(q.skillName);
-      (q.subtopics || []).forEach(s => {
-        if (s.name) topics.add(s.name);
+
+    try {
+      const params = new URLSearchParams();
+      if (roleFilter && roleFilter.value) {
+        params.set('careerPathName', roleFilter.value);
+      }
+
+      const url = '/api/questions/filter' + (params.toString() ? '?' + params.toString() : '');
+      const res = await fetch(url);
+      if (!res.ok) return;
+
+      const careerQuestions = await res.json();
+      const coreTopics = new Set();
+      const subtopics = new Set();
+
+      careerQuestions.forEach(q => {
+        if (q.skillName) coreTopics.add(q.skillName);
+        (q.subtopics || []).forEach(s => {
+          if (s.parentName) coreTopics.add(s.parentName);
+          if (s.name) subtopics.add(s.name);
+        });
       });
-    });
 
-    const sortedTopics = [...topics].sort((a, b) => a.localeCompare(b));
-    topicFilter.innerHTML = '<option value="">All Topics & Subtopics</option>';
-    sortedTopics.forEach(t => {
-      const opt = document.createElement('option');
-      opt.value = t;
-      opt.textContent = t;
-      topicFilter.appendChild(opt);
-    });
+      // Remove duplicates so each entry appears in either Topics or Subtopics
+      coreTopics.forEach(t => subtopics.delete(t));
 
-    if (currentVal && sortedTopics.some(t => t.toLowerCase() === currentVal.toLowerCase())) {
-      const match = sortedTopics.find(t => t.toLowerCase() === currentVal.toLowerCase());
-      topicFilter.value = match;
+      const sortedTopics = [...coreTopics].sort((a, b) => a.localeCompare(b));
+      const sortedSubtopics = [...subtopics].sort((a, b) => a.localeCompare(b));
+
+      topicFilter.innerHTML = '<option value="">All Topics & Subtopics</option>';
+
+      if (sortedTopics.length > 0) {
+        const topicGroup = document.createElement('optgroup');
+        topicGroup.label = 'Core Topics';
+        sortedTopics.forEach(t => {
+          const opt = document.createElement('option');
+          opt.value = t;
+          opt.textContent = t;
+          topicGroup.appendChild(opt);
+        });
+        topicFilter.appendChild(topicGroup);
+      }
+
+      if (sortedSubtopics.length > 0) {
+        const subGroup = document.createElement('optgroup');
+        subGroup.label = 'Subtopics';
+        sortedSubtopics.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s;
+          opt.textContent = s;
+          subGroup.appendChild(opt);
+        });
+        topicFilter.appendChild(subGroup);
+      }
+
+      if (preserveRequestedTopic && requestedTopic && !initialTopicApplied) {
+        const allVals = [...sortedTopics, ...sortedSubtopics];
+        const match = allVals.find(v => v.toLowerCase() === requestedTopic.toLowerCase());
+        if (match) {
+          topicFilter.value = match;
+        }
+        initialTopicApplied = true;
+      } else {
+        topicFilter.value = '';
+      }
+    } catch (err) {
+      console.warn('Could not load career topics:', err);
     }
   }
 
@@ -94,7 +144,6 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       allQuestions = await response.json();
-      populateTopicDropdown(allQuestions);
       renderQuestions();
     } catch (error) {
       console.error(error);
@@ -109,14 +158,17 @@ document.addEventListener('DOMContentLoaded', function () {
     const search = (searchInput ? searchInput.value : '').toLowerCase().trim();
 
     const filtered = allQuestions.filter(q => {
-      const subtopicNames = (q.subtopics || []).map(s => s.name);
+      const subtopicNames = (q.subtopics || []).map(s => s.name).filter(Boolean);
+      const parentNames = (q.subtopics || []).map(s => s.parentName).filter(Boolean);
       const companyNames = (q.companies || []).map(c => c.name).join(' ');
-      const topicHaystack = `${q.skillName || ''} ${subtopicNames.join(' ')}`.toLowerCase();
+      const topicHaystack = `${q.skillName || ''} ${subtopicNames.join(' ')} ${parentNames.join(' ')}`.toLowerCase();
 
       const matchesTopic = !topic ||
         (q.skillName && q.skillName.toLowerCase() === topic) ||
         subtopicNames.some(sn => sn.toLowerCase() === topic) ||
+        parentNames.some(pn => pn.toLowerCase() === topic) ||
         topicHaystack.includes(topic);
+
       const matchesSearch = !search ||
         (q.questionText || '').toLowerCase().includes(search) ||
         topicHaystack.includes(search) ||
@@ -151,6 +203,8 @@ document.addEventListener('DOMContentLoaded', function () {
         q.companies.forEach(c => {
           addText(leftBadges, 'strong', `${c.name} (${c.evidenceType || 'GENERAL'})`, 'badge badge-purple');
         });
+      } else if (companyFilter && companyFilter.value) {
+        addText(leftBadges, 'strong', `${companyFilter.value} Focus`, 'badge badge-purple');
       } else {
         addText(leftBadges, 'strong', q.careerPathName || 'General Practice', 'badge badge-purple');
       }
@@ -282,18 +336,28 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  [companyFilter, roleFilter, difficultyFilter, typeFilter]
+  // When Career Stream changes, refresh Topics & Subtopics for that career first, then load questions
+  if (roleFilter) {
+    roleFilter.addEventListener('change', async () => {
+      await loadTopicsForSelectedCareer(false);
+      await loadQuestions();
+    });
+  }
+
+  [companyFilter, difficultyFilter, typeFilter]
     .filter(Boolean)
     .forEach(control => control.addEventListener('change', loadQuestions));
 
   if (topicFilter) {
     topicFilter.addEventListener('change', renderQuestions);
-    topicFilter.addEventListener('input', renderQuestions);
   }
   if (searchInput) {
     searchInput.addEventListener('input', renderQuestions);
   }
 
-  loadAttemptsSummary();
-  loadQuestions();
+  (async function init() {
+    loadAttemptsSummary();
+    await loadTopicsForSelectedCareer(true);
+    await loadQuestions();
+  })();
 });

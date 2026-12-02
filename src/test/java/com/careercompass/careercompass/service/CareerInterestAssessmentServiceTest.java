@@ -48,7 +48,7 @@ class CareerInterestAssessmentServiceTest {
 
         assertEquals(0, result.scores().get("Data Analyst"));
         assertEquals(21, result.scores().get("AI/ML Engineer"));
-        assertEquals(13, result.scores().get("Cybersecurity Engineer"));
+        assertEquals(13, result.scores().get("Full Stack Developer"));
     }
 
     @Test

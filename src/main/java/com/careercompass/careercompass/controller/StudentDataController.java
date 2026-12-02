@@ -148,6 +148,81 @@ public class StudentDataController {
         return ResponseEntity.ok(userService.getStudentProfile());
     }
 
+    @PostMapping("/user/reset-target")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> resetTargetCareer(@RequestBody Map<String, Object> payload) {
+        User user = getCurrentUser();
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String roleName = payload != null && payload.get("targetRoleName") != null
+                ? payload.get("targetRoleName").toString().trim()
+                : "";
+        if (roleName.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Please select a target career stream."));
+        }
+
+        Optional<CareerPath> careerOpt = careerPathRepository.findByName(roleName);
+        if (careerOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Selected career stream not found: " + roleName));
+        }
+        CareerPath newCareer = careerOpt.get();
+
+        StudentProfile profile = studentProfileRepository.findByUserId(user.getId())
+                .orElseGet(() -> {
+                    StudentProfile p = new StudentProfile();
+                    p.setUser(user);
+                    return p;
+                });
+        profile.setTargetRole(newCareer);
+        if (payload.containsKey("careerGoal") && payload.get("careerGoal") != null) {
+            profile.setCareerGoal(payload.get("careerGoal").toString().trim());
+        }
+        studentProfileRepository.save(profile);
+
+        // Archive existing active roadmaps so dashboard & roadmap reset until new skill assessment is submitted
+        List<Roadmap> existingRoadmaps = roadmapRepository.findByUserId(user.getId());
+        for (Roadmap r : existingRoadmaps) {
+            if (r.getStatus() == RoadmapStatus.ACTIVE) {
+                r.setStatus(RoadmapStatus.ARCHIVED);
+                roadmapRepository.save(r);
+            }
+        }
+
+        // Preserve ratings for common topics/skills shared with the new career; remove non-matching skills
+        List<CareerSkill> newCareerSkills = careerSkillRepository.findByCareerPathId(newCareer.getId());
+        Set<Long> newCareerSkillIds = new HashSet<>();
+        for (CareerSkill cs : newCareerSkills) {
+            newCareerSkillIds.add(cs.getSkill().getId());
+            if (cs.getSkill().getParentSkill() != null) {
+                newCareerSkillIds.add(cs.getSkill().getParentSkill().getId());
+            }
+        }
+
+        List<UserSkill> existingUserSkills = userSkillRepository.findByUserId(user.getId());
+        List<String> preservedSkills = new ArrayList<>();
+        List<UserSkill> skillsToRemove = new ArrayList<>();
+        for (UserSkill us : existingUserSkills) {
+            if (newCareerSkillIds.contains(us.getSkill().getId())) {
+                preservedSkills.add(us.getSkill().getName());
+            } else {
+                skillsToRemove.add(us);
+            }
+        }
+        if (!skillsToRemove.isEmpty()) {
+            userSkillRepository.deleteAll(skillsToRemove);
+        }
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("success", true);
+        response.put("targetRoleName", newCareer.getName());
+        response.put("preservedSkillCount", preservedSkills.size());
+        response.put("preservedSkills", preservedSkills);
+        response.put("removedSkillCount", skillsToRemove.size());
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/user/skills")
     @Transactional(readOnly = true)
     public ResponseEntity<List<Map<String, Object>>> getUserSkills() {
@@ -245,6 +320,70 @@ public class StudentDataController {
     @GetMapping("/skills/all")
     public ResponseEntity<List<Skill>> getAllSkills() {
         return ResponseEntity.ok(skillRepository.findAll());
+    }
+
+    @GetMapping("/resources")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<Map<String, Object>>> getLearningResources(
+            @RequestParam(required = false) String careerPathName,
+            @RequestParam(required = false) String resourceType) {
+
+        skillRepository.findAll();
+        careerPathRepository.findAll();
+
+        Map<Long, Set<String>> careersBySkillId = new HashMap<>();
+        for (CareerSkill cs : careerSkillRepository.findAll()) {
+            Long sId = cs.getSkill().getId();
+            String cName = cs.getCareerPath().getName();
+            careersBySkillId.computeIfAbsent(sId, k -> new LinkedHashSet<>()).add(cName);
+            if (cs.getSkill().getParentSkill() != null) {
+                careersBySkillId.computeIfAbsent(cs.getSkill().getParentSkill().getId(), k -> new LinkedHashSet<>()).add(cName);
+            }
+        }
+
+        List<LearningResource> allResources = learningResourceRepository.findAll();
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (LearningResource lr : allResources) {
+            Skill skill = lr.getSkill();
+            Set<String> careerNames = new LinkedHashSet<>();
+            if (skill != null) {
+                careerNames.addAll(careersBySkillId.getOrDefault(skill.getId(), Collections.emptySet()));
+                if (skill.getParentSkill() != null) {
+                    careerNames.addAll(careersBySkillId.getOrDefault(skill.getParentSkill().getId(), Collections.emptySet()));
+                }
+            }
+
+            if (careerPathName != null && !careerPathName.isBlank()) {
+                boolean matchesCareer = careerNames.stream()
+                        .anyMatch(c -> c.equalsIgnoreCase(careerPathName.trim()));
+                if (!matchesCareer) {
+                    continue;
+                }
+            }
+
+            if (resourceType != null && !resourceType.isBlank()) {
+                if (lr.getResourceType() == null || !lr.getResourceType().equalsIgnoreCase(resourceType.trim())) {
+                    continue;
+                }
+            }
+
+            Map<String, Object> dto = new LinkedHashMap<>();
+            dto.put("id", lr.getId());
+            dto.put("title", lr.getTitle());
+            dto.put("description", lr.getDescription());
+            dto.put("resourceUrl", lr.getResourceUrl());
+            dto.put("resourceType", lr.getResourceType());
+            dto.put("difficulty", lr.getDifficulty());
+            dto.put("provider", lr.getProvider());
+            dto.put("skillName", skill != null ? skill.getName() : "General");
+            dto.put("parentSkillName", skill != null && skill.getParentSkill() != null ? skill.getParentSkill().getName() : (skill != null ? skill.getName() : "General"));
+            dto.put("category", skill != null && skill.getCategory() != null ? skill.getCategory() : "General");
+            dto.put("careerPaths", new ArrayList<>(careerNames));
+            result.add(dto);
+        }
+
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/companies/all")
@@ -525,9 +664,7 @@ public class StudentDataController {
         }
 
         List<Question> candidates;
-        if (resolvedCompany != null && resolvedCareer != null) {
-            candidates = questionRepository.findByCompanyIdAndCareerPathId(resolvedCompany.getId(), resolvedCareer.getId());
-        } else if (resolvedSubtopic != null) {
+        if (resolvedSubtopic != null && resolvedCompany == null && resolvedCareer == null) {
             candidates = questionRepository.findBySubtopicSkillId(resolvedSubtopic.getId());
         } else {
             candidates = questionRepository.findAll();
@@ -541,6 +678,18 @@ public class StudentDataController {
                         .map(cs -> cs.getSkill().getId())
                         .collect(Collectors.toSet())
                 : Collections.emptySet();
+
+        final Set<Long> companySkillIds;
+        if (targetCompany != null) {
+            List<CompanyCareerSkill> ccsList = targetCareer != null
+                    ? companyCareerSkillRepository.findByCompanyIdAndCareerPathId(targetCompany.getId(), targetCareer.getId())
+                    : companyCareerSkillRepository.findByCompanyId(targetCompany.getId());
+            companySkillIds = ccsList.stream()
+                    .map(ccs -> ccs.getSkill().getId())
+                    .collect(Collectors.toSet());
+        } else {
+            companySkillIds = Collections.emptySet();
+        }
 
         // Batch-load associations to avoid N+1 lazy queries over remote DB connections
         questionSetRepository.findAll();
@@ -570,9 +719,13 @@ public class StudentDataController {
                     }
                     if (targetSubtopic != null) {
                         boolean matchesSubtopic = qSubs.stream()
-                                .anyMatch(qs -> qs.getSkill().getId().equals(targetSubtopic.getId()));
+                                .anyMatch(qs -> qs.getSkill().getId().equals(targetSubtopic.getId())
+                                        || (qs.getSkill().getParentSkill() != null
+                                            && qs.getSkill().getParentSkill().getId().equals(targetSubtopic.getId())));
                         boolean matchesPrimarySkill = q.getSkill() != null
-                                && q.getSkill().getId().equals(targetSubtopic.getId());
+                                && (q.getSkill().getId().equals(targetSubtopic.getId())
+                                        || (q.getSkill().getParentSkill() != null
+                                            && q.getSkill().getParentSkill().getId().equals(targetSubtopic.getId())));
                         if (!matchesSubtopic && !matchesPrimarySkill) {
                             return false;
                         }
@@ -583,7 +736,11 @@ public class StudentDataController {
                         boolean matchesSetCompany = q.getQuestionSet() != null
                                 && q.getQuestionSet().getCompany() != null
                                 && q.getQuestionSet().getCompany().getId().equals(targetCompany.getId());
-                        if (!matchesQc && !matchesSetCompany) {
+                        boolean matchesCompanySkill = (q.getSkill() != null && companySkillIds.contains(q.getSkill().getId()))
+                                || qSubs.stream().anyMatch(qs -> companySkillIds.contains(qs.getSkill().getId())
+                                        || (qs.getSkill().getParentSkill() != null
+                                            && companySkillIds.contains(qs.getSkill().getParentSkill().getId())));
+                        if (!matchesQc && !matchesSetCompany && !matchesCompanySkill) {
                             return false;
                         }
                     }
@@ -593,7 +750,15 @@ public class StudentDataController {
                         }
                     }
                     if (questionType != null && !questionType.isBlank()) {
-                        if (q.getQuestionType() == null || !q.getQuestionType().name().equalsIgnoreCase(questionType.trim())) {
+                        String reqType = questionType.trim();
+                        if (q.getQuestionType() == null) {
+                            return false;
+                        }
+                        String qType = q.getQuestionType().name();
+                        boolean typeMatch = qType.equalsIgnoreCase(reqType)
+                                || (("HR".equalsIgnoreCase(reqType) || "BEHAVIORAL".equalsIgnoreCase(reqType))
+                                    && ("HR".equalsIgnoreCase(qType) || "BEHAVIORAL".equalsIgnoreCase(qType)));
+                        if (!typeMatch) {
                             return false;
                         }
                     }
@@ -648,6 +813,7 @@ public class StudentDataController {
             Map<String, Object> sMap = new LinkedHashMap<>();
             sMap.put("id", qs.getSkill().getId());
             sMap.put("name", qs.getSkill().getName());
+            sMap.put("parentName", qs.getSkill().getParentSkill() != null ? qs.getSkill().getParentSkill().getName() : null);
             return sMap;
         }).collect(Collectors.toList());
         dto.put("subtopics", subtopics);
@@ -664,12 +830,14 @@ public class StudentDataController {
     }
 
     @GetMapping("/interview-experiences/all")
+    @Transactional(readOnly = true)
     public ResponseEntity<List<Map<String, Object>>> getAllExperiences() {
-        List<InterviewExperience> list = interviewExperienceRepository.findAll();
+        List<InterviewExperience> list = new ArrayList<>(interviewExperienceRepository.findAll());
+        list.sort(Comparator.comparing(InterviewExperience::getId, Comparator.nullsLast(Comparator.reverseOrder())));
         List<Map<String, Object>> result = list.stream().map(exp -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", exp.getId());
-            map.put("companyName", exp.getCompany().getName());
+            map.put("companyName", exp.getCompany() != null ? exp.getCompany().getName() : "Company");
             map.put("role", exp.getRole());
             map.put("batch", exp.getBatch());
             map.put("experienceText", exp.getExperienceText());
@@ -734,13 +902,7 @@ public class StudentDataController {
                 .orElse(null);
 
         if (currentRoadmap == null) {
-            Optional<StudentProfile> profileOpt = studentProfileRepository.findByUserId(user.getId());
-            if (profileOpt.isPresent() && profileOpt.get().getTargetRole() != null) {
-                currentRoadmap = personalizedRoadmapService.generateOrUpdateRoadmap(
-                        user, profileOpt.get().getTargetRole(), null, null);
-            } else {
-                return ResponseEntity.ok(Map.of("hasRoadmap", false));
-            }
+            return ResponseEntity.ok(Map.of("hasRoadmap", false));
         }
 
         List<RoadmapTask> tasks = roadmapTaskRepository.findByRoadmapId(currentRoadmap.getId());

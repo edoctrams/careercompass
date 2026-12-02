@@ -24,146 +24,39 @@
         <div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem;">
           <div>
             <h1 class="page-title">Curated Learning Resource Library</h1>
-            <p class="page-subtitle">Handpicked documentation, tutorials, textbooks, and interactive guides aligned with hiring benchmarks</p>
+            <p class="page-subtitle">Verified documentation, courses, tutorials, guides, and practice platforms for every career stream</p>
           </div>
-          <div style="display: flex; gap: 0.75rem;">
-            <input type="text" id="resource-search" class="form-control" placeholder="Search resources or topics..." style="width: 250px;">
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+            <select id="resource-role-select" class="form-select" style="min-width: 230px;">
+              <option value="">All Career Streams</option>
+              <option value="Software Development Engineer (SDE)">Software Development Engineer (SDE)</option>
+              <option value="Full Stack Developer">Full Stack Developer</option>
+              <option value="Data Analyst">Data Analyst</option>
+              <option value="AI/ML Engineer">AI/ML Engineer</option>
+            </select>
+            <select id="resource-type-select" class="form-select" style="min-width: 160px;">
+              <option value="">All Formats</option>
+              <option value="DOCS">Documentation</option>
+              <option value="COURSE">Courses</option>
+              <option value="TUTORIAL">Tutorials</option>
+              <option value="GUIDE">Guides</option>
+              <option value="PRACTICE">Practice</option>
+              <option value="BOOK">Books</option>
+            </select>
+            <input type="text" id="resource-search" class="form-control" placeholder="Search resources or skills..." style="width: 220px;">
           </div>
         </div>
 
-        <!-- Filter Category Tabs -->
-        <div class="tabs-wrapper mb-4">
-          <div class="tabs-nav">
-            <button type="button" class="tab-btn active" data-tab="res-all">All Resources (12)</button>
-            <button type="button" class="tab-btn" data-tab="res-dsa">DSA & Algorithms (3)</button>
-            <button type="button" class="tab-btn" data-tab="res-sys">System Design & OS (3)</button>
-            <button type="button" class="tab-btn" data-tab="res-backend">Backend & DB (3)</button>
-            <button type="button" class="tab-btn" data-tab="res-web">Frontend & Web (3)</button>
+        <!-- Dynamic Category Tabs (Updates for every selected role) -->
+        <div class="mb-4">
+          <div class="tabs-nav" id="resource-category-tabs" style="margin-bottom: 1.5rem;">
+            <button type="button" class="tab-btn active" data-category="ALL">All Resources</button>
           </div>
 
-          <!-- ALL RESOURCES TAB -->
-          <div class="tab-pane active" id="res-all">
-            <div class="grid-3" id="resources-grid">
-              <!-- Resource 1 -->
-              <div class="card card-elevated p-4 resource-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <span class="badge badge-purple">DSA Core</span>
-                  <span class="badge badge-yellow">Intermediate</span>
-                </div>
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
-                  NeetCode 150 Roadmap & Visualizer
-                </h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
-                  Structured collection of standard technical interview algorithmic problems categorized by pattern (sliding window, binary search, trees, DP).
-                </p>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-                  <span style="color: var(--text-muted);"><i class="far fa-clock me-1"></i> Self-paced</span>
-                  <a href="https://neetcode.io" target="_blank" rel="noopener" class="btn btn-sm btn-outline">
-                    <i class="fas fa-external-link-alt me-1"></i> Open Resource
-                  </a>
-                </div>
-              </div>
-
-              <!-- Resource 2 -->
-              <div class="card card-elevated p-4 resource-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <span class="badge badge-blue">Backend</span>
-                  <span class="badge badge-green">Beginner</span>
-                </div>
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
-                  Official Spring Boot 3 & REST Guide
-                </h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
-                  Comprehensive documentation covering dependency injection, Spring Data JPA repositories, transactions, and REST APIs.
-                </p>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-                  <span style="color: var(--text-muted);"><i class="far fa-clock me-1"></i> 8 hours</span>
-                  <a href="https://spring.io/guides" target="_blank" rel="noopener" class="btn btn-sm btn-outline">
-                    <i class="fas fa-external-link-alt me-1"></i> Open Guide
-                  </a>
-                </div>
-              </div>
-
-              <!-- Resource 3 -->
-              <div class="card card-elevated p-4 resource-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <span class="badge badge-yellow">Databases</span>
-                  <span class="badge badge-yellow">Intermediate</span>
-                </div>
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
-                  Use The Index, Luke! — SQL Indexing
-                </h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
-                  An engineering guide to database performance, B-tree internals, composite indexes, and index range scans in PostgreSQL.
-                </p>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-                  <span style="color: var(--text-muted);"><i class="far fa-clock me-1"></i> 4 hours</span>
-                  <a href="https://use-the-index-luke.com" target="_blank" rel="noopener" class="btn btn-sm btn-outline">
-                    <i class="fas fa-external-link-alt me-1"></i> Open Tutorial
-                  </a>
-                </div>
-              </div>
-
-              <!-- Resource 4 -->
-              <div class="card card-elevated p-4 resource-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <span class="badge badge-purple">System Design</span>
-                  <span class="badge badge-red">Advanced</span>
-                </div>
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
-                  System Design Primer by Donne Martin
-                </h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
-                  The premier open-source guide to large-scale system architectures: load balancing, caching, asynchronous message queues, and CAP theorem.
-                </p>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-                  <span style="color: var(--text-muted);"><i class="far fa-clock me-1"></i> 15 hours</span>
-                  <a href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener" class="btn btn-sm btn-outline">
-                    <i class="fas fa-external-link-alt me-1"></i> Open Repo
-                  </a>
-                </div>
-              </div>
-
-              <!-- Resource 5 -->
-              <div class="card card-elevated p-4 resource-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <span class="badge badge-blue">CS Fundamentals</span>
-                  <span class="badge badge-yellow">Intermediate</span>
-                </div>
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
-                  Operating Systems: Three Easy Pieces (OSTEP)
-                </h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
-                  Free online textbook covering virtualization (CPU & memory), concurrency (threads & locks), and persistence (file systems).
-                </p>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-                  <span style="color: var(--text-muted);"><i class="far fa-clock me-1"></i> Textbook</span>
-                  <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank" rel="noopener" class="btn btn-sm btn-outline">
-                    <i class="fas fa-external-link-alt me-1"></i> Read Online
-                  </a>
-                </div>
-              </div>
-
-              <!-- Resource 6 -->
-              <div class="card card-elevated p-4 resource-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <span class="badge badge-green">Frontend</span>
-                  <span class="badge badge-green">Beginner</span>
-                </div>
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
-                  React Official Documentation & Interactive Tour
-                </h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
-                  The modern React documentation with interactive code sandboxes demonstrating hooks, effect lifecycles, and component state.
-                </p>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.75rem;">
-                  <span style="color: var(--text-muted);"><i class="far fa-clock me-1"></i> Interactive</span>
-                  <a href="https://react.dev" target="_blank" rel="noopener" class="btn btn-sm btn-outline">
-                    <i class="fas fa-external-link-alt me-1"></i> Visit Docs
-                  </a>
-                </div>
-              </div>
-            </div>
+          <div class="grid-3" id="resources-grid">
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
           </div>
         </div>
       </div>
@@ -175,15 +68,217 @@
 
   <script th:src="@{/js/app.js}"></script>
   <script>
-    const search = document.getElementById('resource-search');
-    if (search) {
-      search.addEventListener('input', function() {
-        const query = this.value.toLowerCase();
-        document.querySelectorAll('.resource-card').forEach(c => {
-          c.style.display = c.textContent.toLowerCase().includes(query) ? 'flex' : 'none';
+    document.addEventListener('DOMContentLoaded', function () {
+      const roleSelect = document.getElementById('resource-role-select');
+      const typeSelect = document.getElementById('resource-type-select');
+      const searchInput = document.getElementById('resource-search');
+      const tabsNav = document.getElementById('resource-category-tabs');
+      const grid = document.getElementById('resources-grid');
+
+      let roleResources = [];
+      let activeCategory = 'ALL';
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function difficultyBadgeClass(diff) {
+        const d = (diff || '').toLowerCase();
+        if (d === 'beginner') return 'badge-green';
+        if (d === 'advanced') return 'badge-red';
+        return 'badge-yellow';
+      }
+
+      async function loadResources() {
+        if (!grid) return;
+        grid.innerHTML = '<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>';
+
+        try {
+          const params = new URLSearchParams();
+          if (roleSelect && roleSelect.value) {
+            params.set('careerPathName', roleSelect.value);
+          }
+          const url = '/api/resources' + (params.toString() ? '?' + params.toString() : '');
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Unable to load learning resources.');
+
+          roleResources = await res.json();
+          activeCategory = 'ALL';
+          renderFormatOptions();
+          renderTabs();
+          renderGrid();
+        } catch (err) {
+          console.error('Learning resources error:', err);
+          grid.innerHTML = '<div class="card p-4 text-secondary">Unable to load learning resources right now. Please try again.</div>';
+        }
+      }
+
+      function renderFormatOptions() {
+        if (!typeSelect) return;
+        const labels = {
+          DOCS: 'Documentation',
+          COURSE: 'Courses',
+          TUTORIAL: 'Tutorials',
+          GUIDE: 'Guides',
+          PRACTICE: 'Practice',
+          BOOK: 'Books'
+        };
+        const countsByType = {};
+        roleResources.forEach(r => {
+          const t = (r.resourceType || 'GUIDE').toUpperCase();
+          countsByType[t] = (countsByType[t] || 0) + 1;
         });
-      });
-    }
+
+        const currentType = typeSelect.value;
+        typeSelect.innerHTML = `<option value="">All Formats (${roleResources.length})</option>`;
+        Object.keys(countsByType).sort().forEach(t => {
+          const opt = document.createElement('option');
+          opt.value = t;
+          opt.textContent = `${labels[t] || t} (${countsByType[t]})`;
+          typeSelect.appendChild(opt);
+        });
+        typeSelect.value = countsByType[currentType] ? currentType : '';
+      }
+
+      function getTypeFilteredResources() {
+        const selectedType = typeSelect ? typeSelect.value : '';
+        if (!selectedType) return roleResources;
+        return roleResources.filter(r => (r.resourceType || '').toUpperCase() === selectedType.toUpperCase());
+      }
+
+      function renderTabs() {
+        if (!tabsNav) return;
+        const base = getTypeFilteredResources();
+        const countsByCat = {};
+        base.forEach(r => {
+          const cat = r.category || 'General';
+          countsByCat[cat] = (countsByCat[cat] || 0) + 1;
+        });
+
+        const categories = Object.keys(countsByCat).sort((a, b) => a.localeCompare(b));
+        if (activeCategory !== 'ALL' && !categories.includes(activeCategory)) {
+          activeCategory = 'ALL';
+        }
+
+        tabsNav.innerHTML = '';
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'tab-btn' + (activeCategory === 'ALL' ? ' active' : '');
+        allBtn.textContent = `All Resources (${base.length})`;
+        allBtn.addEventListener('click', () => {
+          activeCategory = 'ALL';
+          updateActiveTabStyles();
+          renderGrid();
+        });
+        tabsNav.appendChild(allBtn);
+
+        categories.forEach(cat => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tab-btn' + (activeCategory === cat ? ' active' : '');
+          btn.dataset.category = cat;
+          btn.textContent = `${cat} (${countsByCat[cat]})`;
+          btn.addEventListener('click', () => {
+            activeCategory = cat;
+            updateActiveTabStyles();
+            renderGrid();
+          });
+          tabsNav.appendChild(btn);
+        });
+      }
+
+      function updateActiveTabStyles() {
+        if (!tabsNav) return;
+        tabsNav.querySelectorAll('.tab-btn').forEach(btn => {
+          const cat = btn.dataset.category || 'ALL';
+          btn.classList.toggle('active', cat === activeCategory);
+        });
+      }
+
+      function renderGrid() {
+        if (!grid) return;
+        const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
+        const base = getTypeFilteredResources();
+
+        const filtered = base.filter(r => {
+          const cat = r.category || 'General';
+          if (activeCategory !== 'ALL' && cat !== activeCategory) return false;
+          if (!query) return true;
+          const haystack = [
+            r.title,
+            r.description,
+            r.skillName,
+            r.parentSkillName,
+            r.category,
+            r.provider,
+            r.resourceType,
+            ...(r.careerPaths || [])
+          ].join(' ').toLowerCase();
+          return haystack.includes(query);
+        });
+
+        if (filtered.length === 0) {
+          grid.innerHTML = `
+            <div class="card p-4" style="grid-column: 1 / -1; text-align: center;">
+              <h3 style="margin-bottom: 0.4rem;">No matching resources found</h3>
+              <p class="text-secondary mb-0">Try selecting "All Formats", switching category tabs, or clearing your search box.</p>
+            </div>`;
+          return;
+        }
+
+        grid.innerHTML = '';
+        filtered.forEach(r => {
+          const card = document.createElement('div');
+          card.className = 'card card-elevated p-4 resource-card';
+          card.style.display = 'flex';
+          card.style.flexDirection = 'column';
+
+          const roleBadges = (r.careerPaths || []).slice(0, 2)
+            .map(cp => `<span class="badge badge-gray" style="font-size: 0.7rem;">${escapeHtml(cp)}</span>`)
+            .join('');
+
+          card.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+              <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                <span class="badge badge-purple">${escapeHtml(r.skillName || r.category || 'Core')}</span>
+                <span class="badge badge-blue">${escapeHtml(r.resourceType || 'GUIDE')}</span>
+              </div>
+              <span class="badge ${difficultyBadgeClass(r.difficulty)}">${escapeHtml(r.difficulty || 'Intermediate')}</span>
+            </div>
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+              ${escapeHtml(r.title)}
+            </h3>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 0.85rem; flex: 1;">
+              ${escapeHtml(r.description || 'Curated learning resource aligned with industry benchmarks.')}
+            </p>
+            ${roleBadges ? `<div style="display: flex; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 0.85rem;">${roleBadges}</div>` : ''}
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+              <span style="color: var(--text-muted);"><i class="fas fa-book-reader me-1"></i> ${escapeHtml(r.provider || 'Verified Source')}</span>
+              <a href="${escapeHtml(r.resourceUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+                <i class="fas fa-external-link-alt me-1"></i> Open Resource
+              </a>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      if (roleSelect) roleSelect.addEventListener('change', loadResources);
+      if (typeSelect) {
+        typeSelect.addEventListener('change', () => {
+          renderTabs();
+          renderGrid();
+        });
+      }
+      if (searchInput) searchInput.addEventListener('input', renderGrid);
+
+      loadResources();
+    });
   </script>
 </body>
 </html>

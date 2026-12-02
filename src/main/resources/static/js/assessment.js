@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', function () {
   ];
 
   const careerSelect = document.getElementById('assessment-career-select');
+  const companySelect = document.getElementById('assessment-company-select');
   const tabsNav = document.getElementById('skill-category-tabs');
   const skillsGrid = document.getElementById('dynamic-skills-grid');
   const submitBtn = document.getElementById('submit-assessment-btn');
@@ -38,6 +39,18 @@ document.addEventListener('DOMContentLoaded', function () {
       console.warn('Could not load student profile:', e);
     }
 
+    try {
+      const roadmapRes = await fetch('/api/roadmaps/current');
+      if (roadmapRes.ok) {
+        const roadmap = await roadmapRes.json();
+        if (companySelect && roadmap && roadmap.companyName && [...companySelect.options].some(o => o.value === roadmap.companyName)) {
+          companySelect.value = roadmap.companyName;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not preload target company:', e);
+    }
+
     if (careerSelect) {
       if ([...careerSelect.options].some(o => o.value === targetCareer)) {
         careerSelect.value = targetCareer;
@@ -53,12 +66,18 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (err) {
           console.warn('Could not update target role:', err);
         }
-        await loadCurriculumForCareer(selectedRole);
+        await loadCurriculumForCareer(selectedRole, companySelect ? companySelect.value : '');
+      });
+    }
+
+    if (companySelect) {
+      companySelect.addEventListener('change', async function () {
+        await loadCurriculumForCareer(careerSelect ? careerSelect.value : targetCareer, this.value);
       });
     }
 
     await loadExistingRatings();
-    await loadCurriculumForCareer(careerSelect ? careerSelect.value : targetCareer);
+    await loadCurriculumForCareer(careerSelect ? careerSelect.value : targetCareer, companySelect ? companySelect.value : '');
   }
 
   async function loadExistingRatings() {
@@ -98,9 +117,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  async function loadCurriculumForCareer(careerName) {
+  async function loadCurriculumForCareer(careerName, companyName = '') {
     try {
-      const res = await fetch(`/api/careers/curriculum?name=${encodeURIComponent(careerName)}`);
+      const params = new URLSearchParams({ name: careerName });
+      if (companyName) params.set('companyName', companyName);
+      const res = await fetch(`/api/careers/curriculum?${params.toString()}`);
       if (!res.ok) return;
       const data = await res.json();
       const allSkills = data.skills || [];
@@ -183,14 +204,25 @@ document.addEventListener('DOMContentLoaded', function () {
         ? `Prerequisite: ${skill.prerequisiteSkillName}`
         : (skill.parentSkillName ? `Topic: ${skill.parentSkillName}` : 'Core Career Requirement');
 
+      const targetLevel = Math.max(skill.requiredLevel || 4, skill.companyTargetLevel || 0);
+      const targetCompany = companySelect ? companySelect.value : '';
+      const companyTag = skill.companyTargetLevel && targetCompany
+        ? `<span class="badge badge-blue ms-1">${escapeHtml(targetCompany)} Focus</span>`
+        : '';
+      const savedTag = savedLevel !== undefined
+        ? '<span class="badge badge-green ms-1"><i class="fas fa-check me-1"></i>Saved</span>'
+        : '';
+
       card.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.5rem;">
           <div>
             <strong style="color: var(--text-main); font-size: 1.05rem;">${escapeHtml(skillName)}</strong>
             <span class="badge badge-purple ms-2">${escapeHtml(skill.category || 'General')}</span>
             ${skill.nodeType === 'SUBTOPIC' ? '<span class="badge badge-gray ms-1">Subtopic</span>' : ''}
+            ${companyTag}
+            ${savedTag}
           </div>
-          <span class="badge badge-yellow">Target: Lvl ${skill.requiredLevel || 4} (Imp ${skill.importance || 4}/5)</span>
+          <span class="badge badge-yellow">Target: Lvl ${targetLevel} (Imp ${skill.companyImportance || skill.importance || 4}/5)</span>
         </div>
         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.35rem;">
           ${escapeHtml(skill.description || `Assess your current proficiency in ${skillName}.`)}
@@ -262,14 +294,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const data = await response.json();
         renderAssessmentResults(data, true);
 
-        // Regenerate active roadmap so new ratings take effect immediately
+        // Generate/update active roadmap with selected career & target company
         try {
+          const roadmapPayload = {
+            careerPathName: careerSelect ? careerSelect.value : undefined
+          };
+          if (companySelect && companySelect.value) {
+            roadmapPayload.companyName = companySelect.value;
+          }
           await fetch('/api/roadmaps/generate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              careerPathName: careerSelect ? careerSelect.value : undefined
-            })
+            body: JSON.stringify(roadmapPayload)
           });
         } catch (ignored) {}
 

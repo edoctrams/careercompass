@@ -7,17 +7,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
   async function loadRoadmapData() {
     try {
-      const response = await fetch('/api/roadmaps/current');
-      if (!response.ok) return;
+      const [skillsRes, roadmapRes] = await Promise.all([
+        fetch('/api/user/skills'),
+        fetch('/api/roadmaps/current')
+      ]);
 
-      const data = await response.json();
-      if (data.hasRoadmap) {
+      const userSkills = skillsRes.ok ? await skillsRes.json() : [];
+      const hasAssessedSkills = Array.isArray(userSkills) && userSkills.length > 0;
+      const data = roadmapRes.ok ? await roadmapRes.json() : null;
+
+      if (hasAssessedSkills && data && data.hasRoadmap) {
         renderRoadmap(data);
       } else {
         const emptyState = document.getElementById('roadmap-empty-state');
         const content = document.getElementById('roadmap-main-content');
+        const headerActions = document.getElementById('roadmap-header-actions');
         if (emptyState) emptyState.style.display = 'block';
         if (content) content.style.display = 'none';
+        if (headerActions) headerActions.style.display = 'none';
       }
     } catch (err) {
       console.warn('Could not load roadmap data from API:', err);
@@ -27,8 +34,10 @@ document.addEventListener('DOMContentLoaded', function () {
   function renderRoadmap(data) {
     const emptyState = document.getElementById('roadmap-empty-state');
     const content = document.getElementById('roadmap-main-content');
+    const headerActions = document.getElementById('roadmap-header-actions');
     if (emptyState) emptyState.style.display = 'none';
     if (content) content.style.display = 'block';
+    if (headerActions) headerActions.style.display = 'flex';
 
     const titleEl = document.getElementById('roadmap-title');
     if (titleEl) titleEl.textContent = data.title;
@@ -40,17 +49,10 @@ document.addEventListener('DOMContentLoaded', function () {
         : data.careerPathName;
     }
 
-    const deadlineEl = document.getElementById('roadmap-deadline-val');
-    if (deadlineEl) deadlineEl.textContent = data.targetDeadline || 'Flexible';
-
-    const tasksCountEl = document.getElementById('roadmap-tasks-count-val');
-    if (tasksCountEl) tasksCountEl.textContent = `${data.completedTasks || 0} / ${data.totalTasks || 0} Tasks`;
-
-    const progressPercent = data.progressPercentage || 0;
-    const progressEl = document.getElementById('roadmap-progress-val');
-    const progressBar = document.getElementById('roadmap-progress-bar');
-    if (progressEl) progressEl.textContent = progressPercent + '%';
-    if (progressBar) progressBar.style.width = progressPercent + '%';
+    const companySelect = document.getElementById('custom-company-select');
+    if (companySelect && data.companyName) {
+      companySelect.value = data.companyName;
+    }
 
     const tasksList = document.getElementById('weekly-tasks-list');
     if (tasksList && data.tasks) {

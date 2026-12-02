@@ -423,4 +423,89 @@ class PhaseFFunctionalIntegrationTest {
                 .filter(r -> r.getStatus() == RoadmapStatus.ACTIVE).count());
         assertEquals(RoadmapTaskStatus.COMPLETED, roadmapTaskRepository.findById(completedTaskId).orElseThrow().getStatus());
     }
+
+    @Test
+    void stageF4_profileOpensExperiencesPersistAndResetTargetPreservesCommonSkills() throws Exception {
+        CareerPath careerA = ensureCareer("CareerA-" + UUID.randomUUID());
+        CareerPath careerB = ensureCareer("CareerB-" + UUID.randomUUID());
+
+        Skill commonSkill = ensureSkill("CommonSQL-" + UUID.randomUUID(), "DATA", "TOPIC");
+        Skill onlyASkill = ensureSkill("OnlyA-" + UUID.randomUUID(), "CS", "TOPIC");
+        Skill onlyBSkill = ensureSkill("OnlyB-" + UUID.randomUUID(), "WEB", "TOPIC");
+
+        for (Skill s : List.of(commonSkill, onlyASkill)) {
+            CareerSkill cs = new CareerSkill();
+            cs.setCareerPath(careerA);
+            cs.setSkill(s);
+            cs.setImportance(4);
+            cs.setRequiredLevel(4);
+            careerSkillRepository.save(cs);
+        }
+        for (Skill s : List.of(commonSkill, onlyBSkill)) {
+            CareerSkill cs = new CareerSkill();
+            cs.setCareerPath(careerB);
+            cs.setSkill(s);
+            cs.setImportance(4);
+            cs.setRequiredLevel(4);
+            careerSkillRepository.save(cs);
+        }
+
+        String email = "f4." + UUID.randomUUID() + "@test.edu";
+        MockHttpSession session = createAndLoginUser(email, careerA);
+        User user = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+
+        // 1. /profile must render 200 OK (and /settings redirects to /profile)
+        mockMvc.perform(get("/profile").session(session))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/profile"));
+
+        // 2. Submitting an interview experience makes it visible in GET /api/interview-experiences/all
+        String uniqueRole = "SDE-Test-" + UUID.randomUUID();
+        mockMvc.perform(post("/api/interview-experiences")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"companyName\":\"TestCorp\",\"role\":\"" + uniqueRole + "\",\"batch\":\"4th Year\",\"difficulty\":\"Medium\",\"experienceText\":\"Round 1 DSA and System Design\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        MvcResult expRes = mockMvc.perform(get("/api/interview-experiences/all").session(session))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertTrue(expRes.getResponse().getContentAsString().contains(uniqueRole));
+
+        // 3. Assess common + careerA-only skill, generate roadmap, then reset target to careerB
+        mockMvc.perform(post("/api/skill-assessment/assess")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"" + commonSkill.getName() + "\":4,\"" + onlyASkill.getName() + "\":3}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/roadmaps/generate")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"careerPathName\":\"" + careerA.getName() + "\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/user/reset-target")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetRoleName\":\"" + careerB.getName() + "\",\"careerGoal\":\"New Goal\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.targetRoleName").value(careerB.getName()))
+                .andExpect(jsonPath("$.preservedSkillCount").value(1))
+                .andExpect(jsonPath("$.preservedSkills[0]").value(commonSkill.getName()));
+
+        // Active roadmap should be reset (hasRoadmap = false)
+        mockMvc.perform(get("/api/roadmaps/current").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasRoadmap").value(false));
+
+        // Common skill is preserved; old career-only skill is removed
+        assertTrue(userSkillRepository.findByUserIdAndSkillId(user.getId(), commonSkill.getId()).isPresent());
+        assertEquals(4, userSkillRepository.findByUserIdAndSkillId(user.getId(), commonSkill.getId()).get().getProficiency());
+        assertTrue(userSkillRepository.findByUserIdAndSkillId(user.getId(), onlyASkill.getId()).isEmpty());
+    }
 }
